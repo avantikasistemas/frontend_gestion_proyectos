@@ -69,7 +69,6 @@ const handleLogin = async () => {
     // Verificar el status HTTP de axios (response.status, no response.status_code)
     if (response.status === 200 && response.data.code === 200) {
       const data = response.data.data
-      console.log('Login exitoso:', data)
       
       // Guardar en localStorage directamente
       localStorage.setItem('token', data.token)

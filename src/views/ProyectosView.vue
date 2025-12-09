@@ -339,7 +339,6 @@ const actualizarEstadoProyecto = async () => {
     if (response.status === 200 && response.data.code === 200) {
       // Actualizar la lista de proyectos
       await fetchProyectos()
-      console.log('Estado del proyecto actualizado')
     }
   } catch (error) {
     console.error('Error al actualizar estado del proyecto:', error)
@@ -451,7 +450,6 @@ const cambiarEstadoTarea = async (tareaId, nuevoEstadoId) => {
     })
     
     if (response.status === 200 && response.data.code === 200) {
-      console.log('✅ Estado de tarea actualizado')
       
       // Obtener el progreso actualizado de la respuesta
       const progresoActualizado = response.data.data.progreso_proyecto
@@ -460,7 +458,6 @@ const cambiarEstadoTarea = async (tareaId, nuevoEstadoId) => {
       const proyectoIndex = proyectos.value.findIndex(p => p.id === selectedProyectoId.value)
       if (proyectoIndex !== -1) {
         proyectos.value[proyectoIndex].progreso = progresoActualizado
-        console.log(`📊 Progreso actualizado instantáneamente: ${progresoActualizado}%`)
       }
       
       // Recargar las tareas para ver el estado actualizado
@@ -480,7 +477,6 @@ const fetchPropuestasAprobadas = async () => {
     
     if (response.status === 200 && response.data.code === 200) {
       propuestasAprobadas.value = response.data.data
-      console.log('Propuestas aprobadas sin proyecto:', response.data.data)
     }
   } catch (error) {
     console.error('Error al cargar propuestas aprobadas:', error)
@@ -529,7 +525,6 @@ const crearProyectoDesdePropuesta = async (propuestaId) => {
     })
     
     if (response.status === 200 && response.data.code === 200) {
-      console.log('Proyecto creado:', response.data.data)
       
       // Recargar la lista de propuestas y proyectos
       await Promise.all([

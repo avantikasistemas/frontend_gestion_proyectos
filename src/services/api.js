@@ -30,7 +30,6 @@ api.interceptors.response.use(
 
         // Si el error es 401 o 403 (no autorizado), el token expiró o es inválido
         if (error.response && (error.response.status === 401 || error.response.status === 403)) {
-            console.log('🔒 Sesión expirada, redirigiendo al login...')
             
             // Limpiar localStorage
             localStorage.removeItem('token')
