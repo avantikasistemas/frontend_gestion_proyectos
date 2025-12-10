@@ -3,17 +3,7 @@
     <div class="form__grid">
       <div class="form__field">
         <label>Título</label>
-        <input v-model="form.titulo" class="form__input" />
-      </div>
-
-      <div class="form__field">
-        <label>Cantidad de personas que impacta</label>
-        <input
-          v-model.number="form.impacto"
-          type="number"
-          min="0"
-          class="form__input"
-        />
+        <input v-model="form.titulo" class="form__input" style="width: 579px;" />
       </div>
     </div>
 
@@ -25,6 +15,17 @@
     <div class="form__field">
       <label>Macroprocesos impactados</label>
       <div class="form__chips">
+        <!-- Checkbox "Todos" -->
+        <label class="chip chip--all">
+          <input
+            type="checkbox"
+            :checked="todosSeleccionados"
+            @change="toggleTodos"
+          />
+          <span>TODOS</span>
+        </label>
+        
+        <!-- Checkboxes individuales -->
         <label
           v-for="mp in macroprocesos"
           :key="mp.id"
@@ -69,7 +70,7 @@
         <!-- Pregunta 2: Dos inputs (personas y áreas) -->
         <div v-else-if="pregunta.orden === 2" class="form__grid-inline">
           <div class="form__field-inline">
-            <label class="form__label-small">Personas</label>
+            <label class="form__label-small">Cantidad de personas que impacta</label>
             <input
               v-model.number="form.respuestasExtras.pregunta2Personas"
               type="number"
@@ -79,13 +80,14 @@
             />
           </div>
           <div class="form__field-inline">
-            <label class="form__label-small">Áreas</label>
+            <label class="form__label-small">Macroprocesos</label>
             <input
-              v-model.number="form.respuestasExtras.pregunta2Areas"
+              :value="cantidadMacroprocesos"
               type="number"
               min="0"
               class="form__input"
               placeholder="Ej: 3"
+              readonly
             />
           </div>
         </div>
@@ -128,7 +130,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { reactive, ref, onMounted, computed } from 'vue'
 import api from '../../services/api'
 
 // Cargar macroprocesos desde el endpoint
@@ -187,10 +189,31 @@ const form = reactive({
   }
 })
 
+// Computed: verificar si todos los macroprocesos están seleccionados
+const todosSeleccionados = computed(() => {
+  return macroprocesos.value.length > 0 && 
+         form.macroprocesos.length === macroprocesos.value.length
+})
+
+// Computed: cantidad de macroprocesos seleccionados
+const cantidadMacroprocesos = computed(() => {
+  return form.macroprocesos.length
+})
+
+// Función: seleccionar/deseleccionar todos
+const toggleTodos = () => {
+  if (todosSeleccionados.value) {
+    // Si todos están seleccionados, deseleccionar todos
+    form.macroprocesos = []
+  } else {
+    // Si no todos están seleccionados, seleccionar todos
+    form.macroprocesos = macroprocesos.value.map(mp => mp.id)
+  }
+}
+
 const reset = () => {
   form.titulo = ''
   form.resumen = ''
-  form.impacto = ''
   form.macroprocesos = []
   form.respuestas = {}
   form.respuestasExtras = {
@@ -223,10 +246,10 @@ const create = async (accion) => {
     const pregunta2 = preguntas.value.find(p => p.orden === 2)
     
     // Si hay valores en pregunta 2, combinarlos
-    if (pregunta2 && (form.respuestasExtras.pregunta2Personas || form.respuestasExtras.pregunta2Areas)) {
+    if (pregunta2 && (form.respuestasExtras.pregunta2Personas || cantidadMacroprocesos.value > 0)) {
       const personas = form.respuestasExtras.pregunta2Personas || 0
-      const areas = form.respuestasExtras.pregunta2Areas || 0
-      form.respuestas[pregunta2.id] = `${personas} personas en ${areas} áreas`
+      const macroprocesos_count = cantidadMacroprocesos.value
+      form.respuestas[pregunta2.id] = `${personas} personas en ${macroprocesos_count} macroprocesos`
     }
     
     // Formatear respuestas: convertir objeto {id_pregunta: respuesta} a array [{id_pregunta, respuesta}]
@@ -238,7 +261,6 @@ const create = async (accion) => {
     const payload = {
       titulo: form.titulo,
       resumen: form.resumen,
-      impacto: form.impacto || 0,
       macroprocesos: form.macroprocesos,
       accion: accion, // 'borrador' | 'enviar'
       id_usuario: user.id,
@@ -364,6 +386,18 @@ const onSubmitBorrador = () => create('borrador')
   border: 1px solid #a7adb1;
   background-color: #f9fafb;
   font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.chip--all {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  font-weight: 600;
+}
+
+.chip--all:hover {
+  background-color: #bae6fd;
 }
 
 .form__actions {

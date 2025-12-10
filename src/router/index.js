@@ -36,7 +36,10 @@ const routes = [
         path: '/proyectos',
         name: 'proyectos',
         component: ProyectosView,
-        meta: { requiresAuth: true }
+        meta: { 
+            requiresAuth: true,
+            requiresRole: 'DIRECTOR_INNOVACION' // Solo directores pueden acceder
+        }
     },
     {
         path: '/:pathMatch(.*)*',
@@ -54,9 +57,17 @@ router.beforeEach((to, from, next) => {
     const token = localStorage.getItem('token')
     const isAuthenticated = !!token
     
+    // Obtener información del usuario
+    const userStr = localStorage.getItem('user')
+    const user = userStr ? JSON.parse(userStr) : null
+    const userRole = user?.perfil?.codigo_perfil
+    
     if (to.meta.requiresAuth && !isAuthenticated) {
         next({ name: 'login' })
     } else if (to.meta.guest && isAuthenticated) {
+        next({ name: 'home' })
+    } else if (to.meta.requiresRole && userRole !== to.meta.requiresRole) {
+        // Si la ruta requiere un rol específico y el usuario no lo tiene, redirigir
         next({ name: 'home' })
     } else {
         next()

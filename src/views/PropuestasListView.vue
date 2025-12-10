@@ -46,7 +46,7 @@
 
             <div class="propuestas__list">
               <div
-                v-for="p in propuestasFiltradas"
+                v-for="p in propuestas"
                 :key="p.id"
                 class="card"
                 @click="openDetalle(p.id)"
@@ -71,11 +71,34 @@
               </div>
 
               <p
-                v-if="!propuestasFiltradas.length && !loadingPropuestas"
+                v-if="!propuestas.length && !loadingPropuestas"
                 class="propuestas__empty"
               >
                 No hay propuestas con los filtros actuales.
               </p>
+            </div>
+
+            <!-- Paginación -->
+            <div v-if="totalPaginas > 1" class="paginacion">
+              <button 
+                class="paginacion__btn" 
+                :disabled="paginaActual === 1"
+                @click="paginaAnterior"
+              >
+                ‹ Anterior
+              </button>
+              
+              <div class="paginacion__info">
+                Página {{ paginaActual }} de {{ totalPaginas }} ({{ totalPropuestas }} total)
+              </div>
+              
+              <button 
+                class="paginacion__btn" 
+                :disabled="paginaActual === totalPaginas"
+                @click="paginaSiguiente"
+              >
+                Siguiente ›
+              </button>
             </div>
           </div>
 
@@ -165,10 +188,19 @@ const loadingPropuestas = ref(false)
 const filtroEstado = ref('')
 const filtroTexto = ref('')
 
+// Paginación
+const paginaActual = ref(1)
+const totalPaginas = ref(1)
+const totalPropuestas = ref(0)
+const LIMITE_POR_PAGINA = 12
+
 const fetchPropuestas = async () => {
   loadingPropuestas.value = true
   try {
-    const filtros = {}
+    const filtros = {
+      pagina: paginaActual.value,
+      limite: LIMITE_POR_PAGINA
+    }
     
     if (filtroEstado.value) {
       filtros.id_estado = filtroEstado.value
@@ -181,7 +213,11 @@ const fetchPropuestas = async () => {
     const response = await api.post('propuestas/listar', filtros)
 
     if (response.status === 200 && response.data.code === 200) {
-      propuestas.value = response.data.data
+      const data = response.data.data
+      propuestas.value = data.propuestas
+      totalPropuestas.value = data.paginacion.total
+      totalPaginas.value = data.paginacion.total_paginas
+      paginaActual.value = data.paginacion.pagina
     }
   } catch (error) {
     console.error('Error al cargar propuestas:', error)
@@ -192,23 +228,33 @@ const fetchPropuestas = async () => {
 
 // Computed para filtrar propuestas localmente por texto si es necesario
 const propuestasFiltradas = computed(() => {
-  let result = propuestas.value
-  
-  // Si hay filtro de texto pero no se envió al backend aún
-  if (filtroTexto.value) {
-    const texto = filtroTexto.value.toLowerCase()
-    result = result.filter(p => 
-      p.titulo.toLowerCase().includes(texto) ||
-      (p.resumen && p.resumen.toLowerCase().includes(texto))
-    )
-  }
-  
-  return result
+  return propuestas.value
 })
 
 const setEstadoFiltro = (estado) => {
   filtroEstado.value = estado
+  paginaActual.value = 1 // Resetear a página 1 al cambiar filtro
   fetchPropuestas()
+}
+
+// Métodos de paginación
+const irAPagina = (pagina) => {
+  if (pagina >= 1 && pagina <= totalPaginas.value) {
+    paginaActual.value = pagina
+    fetchPropuestas()
+  }
+}
+
+const paginaAnterior = () => {
+  if (paginaActual.value > 1) {
+    irAPagina(paginaActual.value - 1)
+  }
+}
+
+const paginaSiguiente = () => {
+  if (paginaActual.value < totalPaginas.value) {
+    irAPagina(paginaActual.value + 1)
+  }
 }
 
 // Watch para recargar cuando cambia el filtro de texto (con debounce)
@@ -216,6 +262,7 @@ let timeoutId = null
 watch(filtroTexto, () => {
   if (timeoutId) clearTimeout(timeoutId)
   timeoutId = setTimeout(() => {
+    paginaActual.value = 1 // Resetear a página 1 al cambiar texto
     fetchPropuestas()
   }, 500)
 })
@@ -451,6 +498,45 @@ onUnmounted(() => {
 .propuestas__empty {
   font-size: 13px;
   color: #6b7280;
+}
+
+.paginacion {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 12px;
+  background-color: #f9fafb;
+  border-radius: 8px;
+}
+
+.paginacion__btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  background-color: white;
+  font-size: 12px;
+  cursor: pointer;
+  color: #4b5563;
+  transition: all 0.2s;
+}
+
+.paginacion__btn:hover:not(:disabled) {
+  background-color: #7ac789;
+  color: white;
+  border-color: #7ac789;
+}
+
+.paginacion__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.paginacion__info {
+  font-size: 12px;
+  color: #6b7280;
+  font-weight: 500;
 }
 
 .propuestas__right {

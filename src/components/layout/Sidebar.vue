@@ -42,11 +42,29 @@ const router = useRouter()
 const isCollapsed = ref(false)
 const toggleDarkMode = inject('toggleDarkMode', () => {})
 
-const menu = computed(() => [
-  { to: '/', label: 'Inicio', icon: '🏠' },
-  { to: '/propuestas', label: 'Propuestas', icon: '📄' },
-  { to: '/proyectos', label: 'Proyectos', icon: '📊' }
-])
+// Obtener usuario del localStorage
+const user = computed(() => {
+  const userStr = localStorage.getItem('user')
+  return userStr ? JSON.parse(userStr) : null
+})
+
+const esDirector = computed(() => {
+  return user.value?.perfil?.codigo_perfil === 'DIRECTOR_INNOVACION'
+})
+
+const menu = computed(() => {
+  const baseMenu = [
+    { to: '/', label: 'Inicio', icon: '🏠' },
+    { to: '/propuestas', label: 'Propuestas', icon: '📄' }
+  ]
+  
+  // Solo mostrar Proyectos si es Director de Innovación
+  if (esDirector.value) {
+    baseMenu.push({ to: '/proyectos', label: 'Proyectos', icon: '📊' })
+  }
+  
+  return baseMenu
+})
 
 const toggle = () => {
   isCollapsed.value = !isCollapsed.value

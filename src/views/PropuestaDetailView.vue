@@ -11,10 +11,18 @@
       </section>
 
       <section v-else-if="propuesta" class="detalle">
-        <PropuestaDetailPanel 
-          :propuesta="propuesta" 
-          @propuesta-actualizada="handlePropuestaActualizada"
-        />
+        <div class="detalle__grid">
+          <PropuestaDetailPanel 
+            :propuesta="propuesta" 
+            @propuesta-actualizada="handlePropuestaActualizada"
+          />
+          
+          <!-- Panel de seguimiento del proyecto (solo si tiene proyecto y es colaborador) -->
+          <ProyectoSeguimientoPanel 
+            v-if="propuesta.id_proyecto && esColaborador"
+            :id-proyecto="propuesta.id_proyecto"
+          />
+        </div>
       </section>
 
       <section v-else class="detalle detalle--empty">
@@ -25,16 +33,27 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import Sidebar from '../components/layout/Sidebar.vue'
 import PropuestaDetailPanel from '../components/propuestas/PropuestaDetailPanel.vue'
+import ProyectoSeguimientoPanel from '../components/propuestas/ProyectoSeguimientoPanel.vue'
 import api from '../services/api'
 
 const route = useRoute()
 const propuesta = ref(null)
 const loading = ref(true)
 const propuestaId = Number(route.params.id)
+
+// Obtener usuario del localStorage
+const user = computed(() => {
+  const userStr = localStorage.getItem('user')
+  return userStr ? JSON.parse(userStr) : null
+})
+
+const esColaborador = computed(() => {
+  return user.value?.perfil?.codigo_perfil === 'COLABORADOR'
+})
 
 const fetchPropuestaDetalle = async () => {
   loading.value = true
@@ -85,7 +104,14 @@ onMounted(() => {
 }
 
 .detalle {
-  max-width: 900px;
+  width: 100%;
+}
+
+.detalle__grid {
+  display: grid;
+  grid-template-columns: 1fr 700px;
+  gap: 20px;
+  align-items: start;
 }
 
 .detalle--empty {
