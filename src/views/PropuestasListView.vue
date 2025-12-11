@@ -67,6 +67,9 @@
                   <span class="card__creado">
                     {{ p.nombre_creador }}
                   </span>
+                  <span class="card__fecha">
+                    {{ formatearFecha(p.created_at) }}
+                  </span>
                 </div>
               </div>
 
@@ -106,7 +109,7 @@
           <div class="propuestas__right">
             <div class="panel">
               <div class="panel__header">
-                <h3>Nueva propuesta</h3>
+                <h3>Nueva Iniciativa de Innovación</h3>
                 <p>
                   Crea una idea rápida. Luego el Director de Innovación la
                   revisará y cambiará el estado.
@@ -271,6 +274,15 @@ const openDetalle = (id) => {
   router.push({ name: 'propuesta-detalle', params: { id } })
 }
 
+const formatearFecha = (fecha) => {
+  if (!fecha) return ''
+  const date = new Date(fecha)
+  const dia = date.getDate().toString().padStart(2, '0')
+  const mes = (date.getMonth() + 1).toString().padStart(2, '0')
+  const anio = date.getFullYear()
+  return `${dia}/${mes}/${anio}`
+}
+
 const statusClass = (estado) => {
   switch (estado) {
     case 'Borrador':
@@ -422,6 +434,9 @@ onUnmounted(() => {
   border: 1px solid #e5e7eb;
   cursor: pointer;
   transition: box-shadow 0.15s ease, transform 0.1s ease;
+  display: flex;
+  flex-direction: column;
+  min-height: 160px;
 }
 
 .card:hover {
@@ -461,6 +476,14 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.card__fecha {
+  font-size: 10px;
+  color: #9ca3af;
 }
 
 .status-pill {

@@ -1,6 +1,6 @@
 <template>
   <div class="seguimiento">
-    <div class="seguimiento__header">
+    <!-- <div class="seguimiento__header">
       <h3 class="seguimiento__title">Seguimiento del Proyecto</h3>
       <div v-if="!loading && proyecto" class="seguimiento__progreso">
         <span class="seguimiento__progreso-label">Progreso</span>
@@ -12,7 +12,7 @@
         </div>
         <span class="seguimiento__progreso-value">{{ proyecto.progreso }}%</span>
       </div>
-    </div>
+    </div> -->
 
     <div v-if="loading" class="seguimiento__loading">
       Cargando información del proyecto...
@@ -20,15 +20,15 @@
 
     <div v-else-if="proyecto" class="seguimiento__content">
       <!-- Estado del proyecto -->
-      <div class="seguimiento__estado">
+      <!-- <div class="seguimiento__estado">
         <label class="seguimiento__label">Estado actual</label>
         <div class="seguimiento__estado-badge">
           {{ proyecto.nombre_estado }}
         </div>
-      </div>
+      </div> -->
 
       <!-- Criterios de aceptación -->
-      <div class="seguimiento__section">
+      <!-- <div class="seguimiento__section">
         <h4 class="seguimiento__section-title">Criterios de aceptación</h4>
         <div v-if="criterios.length > 0" class="seguimiento__criterios">
           <div
@@ -36,24 +36,29 @@
             :key="criterio.id"
             class="seguimiento__criterio"
           >
-            <input 
-              type="checkbox" 
-              :checked="criterio.completado" 
-              disabled
-              class="seguimiento__checkbox"
-            />
-            <span :class="['seguimiento__criterio-texto', { 'seguimiento__criterio-texto--completado': criterio.completado }]">
-              {{ criterio.descripcion }}
+            <div class="seguimiento__criterio-left">
+              <input 
+                type="checkbox" 
+                :checked="criterio.completado" 
+                disabled
+                class="seguimiento__checkbox"
+              />
+              <span :class="['seguimiento__criterio-texto', { 'seguimiento__criterio-texto--completado': criterio.completado }]">
+                {{ criterio.descripcion }}
+              </span>
+            </div>
+            <span class="seguimiento__criterio-fecha">
+              {{ formatearFecha(criterio.created_at) }}
             </span>
           </div>
         </div>
         <p v-else class="seguimiento__empty">
           No hay criterios definidos
         </p>
-      </div>
+      </div> -->
 
       <!-- Tareas del proyecto -->
-      <div class="seguimiento__section">
+      <!-- <div class="seguimiento__section">
         <h4 class="seguimiento__section-title">Tareas del proyecto</h4>
         <div v-if="tareas.length > 0" class="seguimiento__tareas">
           <div
@@ -75,12 +80,16 @@
             <span class="seguimiento__tarea-responsable">
               Responsable: {{ tarea.responsable }}
             </span>
+            <div class="seguimiento__tarea-fechas">
+              <span class="seguimiento__tarea-fecha">Fecha Creación: {{ formatearFecha(tarea.created_at) }}</span>
+              <span v-if="tarea.fecha_vencimiento" class="seguimiento__tarea-fecha">Fecha Vencimiento: {{ formatearFecha(tarea.fecha_vencimiento) }}</span>
+            </div>
           </div>
         </div>
         <p v-else class="seguimiento__empty">
           No hay tareas definidas
         </p>
-      </div>
+      </div> -->
     </div>
 
     <div v-else class="seguimiento__error">
@@ -142,6 +151,16 @@ const fetchTareas = async () => {
   } catch (error) {
     console.error('Error al cargar tareas:', error)
   }
+}
+
+// Función para formatear fechas en formato corto DD/MM/YYYY
+const formatearFecha = (fecha) => {
+  if (!fecha) return ''
+  const date = new Date(fecha)
+  const dia = date.getDate().toString().padStart(2, '0')
+  const mes = (date.getMonth() + 1).toString().padStart(2, '0')
+  const anio = date.getFullYear()
+  return `${dia}/${mes}/${anio}`
 }
 
 onMounted(async () => {
@@ -276,10 +295,18 @@ onMounted(async () => {
 .seguimiento__criterio {
   display: flex;
   align-items: start;
+  justify-content: space-between;
   gap: 8px;
   padding: 8px;
   background-color: #f9fafb;
   border-radius: 6px;
+}
+
+.seguimiento__criterio-left {
+  display: flex;
+  align-items: start;
+  gap: 8px;
+  flex: 1;
 }
 
 .seguimiento__checkbox {
@@ -296,6 +323,13 @@ onMounted(async () => {
 .seguimiento__criterio-texto--completado {
   text-decoration: line-through;
   color: #9ca3af;
+}
+
+.seguimiento__criterio-fecha {
+  font-size: 11px;
+  color: #6b7280;
+  white-space: nowrap;
+  margin-top: 2px;
 }
 
 .seguimiento__tareas {
@@ -352,6 +386,17 @@ onMounted(async () => {
 }
 
 .seguimiento__tarea-responsable {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.seguimiento__tarea-fechas {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.seguimiento__tarea-fecha {
   font-size: 11px;
   color: #6b7280;
 }

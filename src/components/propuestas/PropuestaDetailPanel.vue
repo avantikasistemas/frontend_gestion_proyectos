@@ -55,7 +55,7 @@
     </div>
 
     <div
-      v-if="esDirector && !estaRechazada"
+      v-if="esDirector && !estaRechazada && !estaAprobada"
       class="panel__acciones"
     >
       <h3 class="panel__section-title">Revisión (solo Director de Innovación)</h3>
@@ -99,6 +99,11 @@
       <p>Esta propuesta está en estado rechazado y no puede cambiar de estado.</p>
     </div>
 
+    <div v-if="estaAprobada" class="panel__mensaje-bloqueado panel__mensaje-bloqueado--success">
+      <strong>✓ Propuesta aprobada</strong>
+      <p>Esta propuesta está aprobada.</p>
+    </div>
+
     <div v-if="propuesta.motivo_rechazo" class="panel__rechazo-info">
       <strong>Motivo de rechazo:</strong> {{ propuesta.motivo_rechazo }}
     </div>
@@ -132,6 +137,12 @@ const esDirector = computed(() => {
 const estaRechazada = computed(() => {
   return props.propuesta?.codigo_estado === 'RECHAZADA' || 
          props.propuesta?.nombre_estado === 'Rechazada'
+})
+
+// Verificar si la propuesta está aprobada
+const estaAprobada = computed(() => {
+  return props.propuesta?.codigo_estado === 'APROBADA' || 
+         props.propuesta?.nombre_estado === 'Aprobada'
 })
 
 const observacionesRechazo = ref('')
@@ -364,6 +375,12 @@ const cambiar = async (nuevoEstado) => {
 
 .panel__mensaje-bloqueado p {
   margin: 0;
+}
+
+.panel__mensaje-bloqueado--success {
+  color: #065f46;
+  background-color: #d1fae5;
+  border-left-color: #10b981;
 }
 
 .btn {

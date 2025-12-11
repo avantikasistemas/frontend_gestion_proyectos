@@ -34,6 +34,9 @@
                     <div class="list-item__text">
                       {{ p.resumen }}
                     </div>
+                    <div v-if="p.fecha_aprobacion" class="list-item__fecha">
+                      Aprobada: {{ formatearFecha(p.fecha_aprobacion) }}
+                    </div>
                   </div>
                   <button
                     class="btn btn--small btn--primary"
@@ -76,6 +79,9 @@
                     <div class="list-item__meta">
                       <span>{{ proy.nombre_estado || 'Sin estado' }}</span>
                       <span>Progreso: {{ proy.progreso || 0 }}%</span>
+                    </div>
+                    <div class="list-item__meta">
+                      <span>Fecha creación proyecto: {{ formatearFecha(proy.fecha_creacion) }}</span>
                     </div>
                   </div>
                 </div>
@@ -141,6 +147,7 @@
                             @change="toggleCriterio(criterio.id)"
                           />
                           <span class="criteria-text">{{ criterio.descripcion }}</span>
+                          <span class="criteria-fecha">{{ formatearFecha(criterio.created_at) }}</span>
                         </label>
                       </li>
                       <li v-if="!criterios.length && !loadingCriterios" class="empty-message">
@@ -179,11 +186,14 @@
                         <div class="task-item__content">
                           <div class="task-item__title">{{ tarea.titulo }}</div>
                           <div class="task-item__responsible">Responsable: {{ tarea.responsable }}</div>
+                          <div class="task-item__responsible">Fecha Creación: {{ formatearFecha(tarea.created_at) }}</div>
+                          <div v-if="tarea.fecha_vencimiento" class="task-item__responsible">Fecha Vencimiento: {{ formatearFecha(tarea.fecha_vencimiento) }}</div>
                         </div>
                         <select 
                           :value="tarea.id_estado_tarea"
-                          @change="cambiarEstadoTarea(tarea.id, $event.target.value)"
+                          @change="cambiarEstadoTarea(tarea.id, $event.target.value, $event)"
                           class="task-item__select"
+                          :disabled="tarea.id_estado_tarea === 3"
                         >
                           <option 
                             v-for="estado in estadosTareas" 
@@ -216,6 +226,14 @@
                             v-model="nuevaTarea.responsable"
                             type="text" 
                             placeholder="Ej. Coordinador TIC"
+                            class="input-text"
+                          />
+                        </div>
+                        <div class="task-form__field">
+                          <label>Fecha vencimiento</label>
+                          <input 
+                            v-model="nuevaTarea.fecha_vencimiento"
+                            type="date" 
                             class="input-text"
                           />
                         </div>
@@ -272,7 +290,7 @@ const loadingCriterios = ref(false)
 
 // Tareas del proyecto
 const tareas = ref([])
-const nuevaTarea = ref({ titulo: '', responsable: '' })
+const nuevaTarea = ref({ titulo: '', responsable: '', fecha_vencimiento: '' })
 const loadingTareas = ref(false)
 
 // Computed para propuestas aprobadas sin proyecto
@@ -295,6 +313,16 @@ const formatDate = (dateString) => {
     month: 'long', 
     day: 'numeric' 
   })
+}
+
+// Función para formatear fechas en formato corto DD/MM/YYYY
+const formatearFecha = (fecha) => {
+  if (!fecha) return ''
+  const date = new Date(fecha)
+  const dia = date.getDate().toString().padStart(2, '0')
+  const mes = (date.getMonth() + 1).toString().padStart(2, '0')
+  const anio = date.getFullYear()
+  return `${dia}/${mes}/${anio}`
 }
 
 // Función para cargar estados de proyectos desde la API
@@ -425,11 +453,12 @@ const agregarTarea = async () => {
     const response = await api.post('tareas/crear', {
       id_proyecto: selectedProyectoId.value,
       titulo: nuevaTarea.value.titulo,
-      responsable: nuevaTarea.value.responsable
+      responsable: nuevaTarea.value.responsable,
+      fecha_vencimiento: nuevaTarea.value.fecha_vencimiento || null
     })
     
     if (response.status === 200 && response.data.code === 200) {
-      nuevaTarea.value = { titulo: '', responsable: '' }
+      nuevaTarea.value = { titulo: '', responsable: '', fecha_vencimiento: '' }
       // Primero recargamos proyectos para obtener progreso actualizado
       await fetchProyectos()
       // Luego recargamos las tareas
@@ -442,7 +471,28 @@ const agregarTarea = async () => {
 }
 
 // Función para cambiar estado de una tarea
-const cambiarEstadoTarea = async (tareaId, nuevoEstadoId) => {
+const cambiarEstadoTarea = async (tareaId, nuevoEstadoId, event) => {
+  const ID_ESTADO_HECHA = 3
+  
+  // Si se selecciona "Hecha", mostrar confirmación
+  if (parseInt(nuevoEstadoId) === ID_ESTADO_HECHA) {
+    const confirmar = confirm(
+      '¿Está seguro de marcar esta tarea como "Hecha"?\n\n' +
+      'Una vez marcada como completada, no podrá cambiar su estado.'
+    )
+    
+    if (!confirmar) {
+      // Si cancela, revertir el select al valor anterior
+      if (event && event.target) {
+        const tarea = tareas.value.find(t => t.id === tareaId)
+        if (tarea) {
+          event.target.value = tarea.id_estado_tarea
+        }
+      }
+      return
+    }
+  }
+  
   try {
     const response = await api.post('tareas/actualizar-estado', {
       id_tarea: tareaId,
@@ -682,6 +732,13 @@ watch(estadoProyectoSeleccionado, (nuevoEstado, estadoAnterior) => {
   gap: 2px;
 }
 
+.list-item__fecha {
+  font-size: 11px;
+  color: #059669;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
 .btn {
   border-radius: 999px;
   padding: 6px 12px;
@@ -693,6 +750,7 @@ watch(estadoProyectoSeleccionado, (nuevoEstado, estadoAnterior) => {
 .btn--primary {
   background-color: #7ac789;
   color: white;
+  height: 30px;
 }
 
 .btn--small {
@@ -860,6 +918,15 @@ watch(estadoProyectoSeleccionado, (nuevoEstado, estadoAnterior) => {
   color: #374151;
   flex: 1;
   transition: all 0.2s ease;
+}
+
+.criteria-fecha {
+  font-size: 13px;
+  color: #374151;
+  flex: 1;
+  align-self: flex-start;
+  text-align: right;
+  /* transition: all 0.2s ease; */
 }
 
 .criteria-item--completed .criteria-text {
