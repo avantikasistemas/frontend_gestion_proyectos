@@ -1,6 +1,6 @@
 <template>
   <div class="seguimiento">
-    <!-- <div class="seguimiento__header">
+    <div class="seguimiento__header">
       <h3 class="seguimiento__title">Seguimiento del Proyecto</h3>
       <div v-if="!loading && proyecto" class="seguimiento__progreso">
         <span class="seguimiento__progreso-label">Progreso</span>
@@ -12,7 +12,7 @@
         </div>
         <span class="seguimiento__progreso-value">{{ proyecto.progreso }}%</span>
       </div>
-    </div> -->
+    </div>
 
     <div v-if="loading" class="seguimiento__loading">
       Cargando información del proyecto...
@@ -20,15 +20,15 @@
 
     <div v-else-if="proyecto" class="seguimiento__content">
       <!-- Estado del proyecto -->
-      <!-- <div class="seguimiento__estado">
+      <div class="seguimiento__estado">
         <label class="seguimiento__label">Estado actual</label>
         <div class="seguimiento__estado-badge">
           {{ proyecto.nombre_estado }}
         </div>
-      </div> -->
+      </div>
 
       <!-- Criterios de aceptación -->
-      <!-- <div class="seguimiento__section">
+      <div class="seguimiento__section">
         <h4 class="seguimiento__section-title">Criterios de aceptación</h4>
         <div v-if="criterios.length > 0" class="seguimiento__criterios">
           <div
@@ -55,10 +55,10 @@
         <p v-else class="seguimiento__empty">
           No hay criterios definidos
         </p>
-      </div> -->
+      </div>
 
       <!-- Tareas del proyecto -->
-      <!-- <div class="seguimiento__section">
+      <div class="seguimiento__section">
         <h4 class="seguimiento__section-title">Tareas del proyecto</h4>
         <div v-if="tareas.length > 0" class="seguimiento__tareas">
           <div
@@ -89,7 +89,7 @@
         <p v-else class="seguimiento__empty">
           No hay tareas definidas
         </p>
-      </div> -->
+      </div>
     </div>
 
     <div v-else class="seguimiento__error">
