@@ -4,7 +4,7 @@
   >
     <div class="sidebar__header">
       <span v-if="!isCollapsed" class="sidebar__title">
-        Avantika Proyectos
+        Avántika Proyectos
       </span>
       <button class="sidebar__collapse" @click="toggle">
         {{ isCollapsed ? '›' : '‹' }}
@@ -55,12 +55,15 @@ const esDirector = computed(() => {
 const menu = computed(() => {
   const baseMenu = [
     { to: '/', label: 'Inicio', icon: '🏠' },
-    { to: '/propuestas', label: 'Propuestas', icon: '📄' }
+    { to: '/propuestas', label: 'Iniciativas', icon: '📄' }
   ]
   
   // Solo mostrar Proyectos si es Director de Innovación
   if (esDirector.value) {
-    baseMenu.push({ to: '/proyectos', label: 'Proyectos', icon: '📊' })
+    baseMenu.push(
+      { to: '/clasificacion', label: 'Clasificación', icon: '📊' },
+      { to: '/proyectos', label: 'Proyectos de Innovación', icon: '🚀' },
+    )
   }
   
   return baseMenu

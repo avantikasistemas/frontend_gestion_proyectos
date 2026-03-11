@@ -5,7 +5,9 @@ import DashboardView from '../views/DashboardView.vue'
 import PropuestasListView from '../views/PropuestasListView.vue'
 import PropuestaDetailView from '../views/PropuestaDetailView.vue'
 import ProyectosView from '../views/ProyectosView.vue'
+import ProyectoDetalleView from '../views/ProyectoDetalleView.vue'
 import LoginView from '../views/LoginView.vue'
+import ClasificacionView from '../views/ClasificacionView.vue'
 
 const routes = [
     {
@@ -36,6 +38,24 @@ const routes = [
         path: '/proyectos',
         name: 'proyectos',
         component: ProyectosView,
+        meta: { 
+            requiresAuth: true,
+            requiresRole: 'DIRECTOR_INNOVACION'
+        }
+    },
+    {
+        path: '/proyectos/:id',
+        name: 'proyecto-detalle',
+        component: ProyectoDetalleView,
+        meta: { 
+            requiresAuth: true,
+            requiresRole: 'DIRECTOR_INNOVACION'
+        }
+    },
+    {
+        path: '/clasificacion',
+        name: 'clasificacion',
+        component: ClasificacionView,
         meta: { 
             requiresAuth: true,
             requiresRole: 'DIRECTOR_INNOVACION' // Solo directores pueden acceder

@@ -1,14 +1,38 @@
 <template>
+  <div class="form-wrapper">
+  <!-- Overlay de carga -->
+  <div v-if="enviando" class="form-loading">
+    <div class="form-loading__box">
+      <div class="form-loading__spinner"></div>
+      <p class="form-loading__texto">Registrando tu iniciativa...</p>
+      <p class="form-loading__subtexto">Esto puede tomar unos segundos.</p>
+    </div>
+  </div>
+
   <form class="form" @submit.prevent="onSubmit">
     <div class="form__grid">
       <div class="form__field">
-        <label>Título</label>
-        <input v-model="form.titulo" class="form__input" style="width: 579px;" />
+        <label>Nombre</label>
+        <input v-model="form.titulo" class="form__input" />
+      </div>
+      <div class="form__field">
+        <label>Macroproceso Solicitante</label>
+        <select v-model="form.id_macroproceso_solicitante" class="form__input" >
+          <option value="">-- Selecciona un macroproceso --</option>
+          <option
+            v-for="mp in macroprocesos"
+            :key="mp.id"
+            :value="mp.id"
+          >
+            {{ mp.nombre }}
+          </option>
+        </select>
       </div>
     </div>
 
+
     <div class="form__field">
-      <label>Resumen</label>
+      <label>Breve descripción de la iniciativa</label>
       <textarea v-model="form.resumen" class="form__textarea" rows="3" />
     </div>
 
@@ -56,13 +80,11 @@
           </span>
         </label>
 
-        <!-- Pregunta 1: Input numérico (horas) -->
+        <!-- Pregunta 1: Input texto (horas u otro valor) -->
         <input
           v-if="pregunta.orden === 1"
-          v-model.number="form.respuestas[pregunta.id]"
-          type="number"
-          min="0"
-          step="0.5"
+          v-model="form.respuestas[pregunta.id]"
+          type="text"
           class="form__input"
           placeholder="Ejemplo: 5 o 2.5 horas"
         />
@@ -113,25 +135,25 @@
 
     <div class="form__actions">
       <button
-        type="button"
-        class="btn btn--secondary"
-        @click="onSubmitBorrador"
-      >
-        Guardar borrador
-      </button>
-      <button
         type="submit"
         class="btn btn--primary"
+        :disabled="enviando"
       >
-        Enviar a revisión
+        Registro de nueva iniciativa
       </button>
+      <span class="form__actions-leyenda">
+        Tu idea puede mejorar la forma en que hacemos las cosas. Haz clic y comienza a reinventar Avántika.
+      </span>
     </div>
   </form>
+  </div>
 </template>
 
 <script setup>
 import { reactive, ref, onMounted, computed } from 'vue'
 import api from '../../services/api'
+
+const enviando = ref(false)
 
 // Cargar macroprocesos desde el endpoint
 const macroprocesos = ref([])
@@ -181,6 +203,7 @@ const form = reactive({
   titulo: '',
   resumen: '',
   impacto: '',
+  id_macroproceso_solicitante: '',
   macroprocesos: [],
   respuestas: {},  // Objeto con id_pregunta: respuesta
   respuestasExtras: {
@@ -214,6 +237,7 @@ const toggleTodos = () => {
 const reset = () => {
   form.titulo = ''
   form.resumen = ''
+  form.id_macroproceso_solicitante = ''
   form.macroprocesos = []
   form.respuestas = {}
   form.respuestasExtras = {
@@ -224,7 +248,7 @@ const reset = () => {
 
 const create = async (accion) => {
   if (!form.titulo) {
-    alert('El título es obligatorio.')
+    alert('El nombre es obligatorio.')
     return
   }
   if (!form.macroprocesos.length) {
@@ -232,6 +256,7 @@ const create = async (accion) => {
     return
   }
 
+  enviando.value = true
   try {
     // Obtener usuario del localStorage
     const userStr = localStorage.getItem('user')
@@ -261,10 +286,12 @@ const create = async (accion) => {
     const payload = {
       titulo: form.titulo,
       resumen: form.resumen,
+      id_macroproceso_solicitante: form.id_macroproceso_solicitante || null,
       macroprocesos: form.macroprocesos,
       accion: accion, // 'borrador' | 'enviar'
       id_usuario: user.id,
       nombre_usuario: user.nombre,
+      email_usuario: user.email,
       respuestas: respuestasArray
     }
 
@@ -274,17 +301,17 @@ const create = async (accion) => {
       reset()
       alert(
         accion === 'enviar'
-          ? 'Propuesta enviada a revisión exitosamente.'
-          : 'Propuesta guardada como borrador exitosamente.'
+          ? 'Iniciativa enviada a revisión exitosamente.'
+          : 'Iniciativa guardada como borrador exitosamente.'
       )
-      // Emitir evento para que la lista se actualice
-      window.dispatchEvent(new CustomEvent('propuesta-creada'))
     } else {
-      alert(response.data.message || 'Error al guardar la propuesta')
+      alert(response.data.message || 'Error al guardar la iniciativa')
     }
   } catch (error) {
-    console.error('Error al crear propuesta:', error)
-    alert('Error al guardar la propuesta. Por favor, intenta nuevamente.')
+    console.error('Error al crear iniciativa:', error)
+    alert('Error al guardar la iniciativa. Por favor, intenta nuevamente.')
+  } finally {
+    enviando.value = false
   }
 }
 
@@ -302,8 +329,9 @@ const onSubmitBorrador = () => create('borrador')
 
 .form__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr);
-  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 4px;
 }
 
 .form__field {
@@ -403,26 +431,97 @@ const onSubmitBorrador = () => create('borrador')
 .form__actions {
   margin-top: 10px;
   display: flex;
-  gap: 8px;
-  justify-content: flex-end;
+  flex-direction: row;
+  gap: 12px;
+  align-items: center;
+}
+
+.form__actions-leyenda {
+  flex: 1;
+  font-size: 13px;
+  color: #4b5563;
+  font-style: italic;
+  line-height: 1.4;
 }
 
 .btn {
   border-radius: 999px;
-  padding: 6px 12px;
+  padding: 10px 12px;
   font-size: 12px;
   cursor: pointer;
   border: none;
+  flex-shrink: 0;
 }
 
 .btn--primary {
   background-color: #7ac789;
   color: white;
+  flex: 0 0 30%;
 }
 
 .btn--secondary {
   background-color: white;
   color: #2c425c;
   border: 1px solid #a7adb1;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ── Overlay de carga ── */
+.form-wrapper {
+  position: relative;
+}
+
+.form-loading {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(3px);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+
+.form-loading__box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 40px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(44, 66, 92, 0.15);
+  border: 1px solid #e5e7eb;
+}
+
+.form-loading__spinner {
+  width: 44px;
+  height: 44px;
+  border: 4px solid #e5e7eb;
+  border-top-color: #7ac789;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.form-loading__texto {
+  font-size: 15px;
+  font-weight: 600;
+  color: #2c425c;
+  margin: 0;
+}
+
+.form-loading__subtexto {
+  font-size: 12px;
+  color: #9ca3af;
+  margin: 0;
 }
 </style>

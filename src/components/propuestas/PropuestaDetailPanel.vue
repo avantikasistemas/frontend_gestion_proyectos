@@ -6,8 +6,8 @@
           {{ propuesta.titulo }}
         </h2>
         <p class="panel__subtitle">
-          Código: <strong>PRO-{{ propuesta.codigo }}</strong> ·
-          Estado: <span class="tag">{{ propuesta.nombre_estado }}</span>
+          Código: <strong>INI-{{ propuesta.codigo }}</strong> ·
+          <!-- Estado: <span class="tag">{{ propuesta.nombre_estado }}</span> -->
         </p>
       </div>
       <div class="panel__meta">
@@ -17,11 +17,20 @@
     </div>
 
     <p class="panel__resumen">
+      <h3 class="panel__section-title">Breve descripción de la iniciativa:</h3>
       {{ propuesta.resumen || 'Sin descripción' }}
     </p>
 
     <div class="panel__macro">
-      <span class="panel__macro-label">Macroprocesos:</span>
+      <span class="panel__macro-label">Macroproceso solicitante:</span>
+      <span v-if="propuesta.nombre_macroproceso_solicitante" class="tag tag--outline tag--solicitante">
+        {{ propuesta.nombre_macroproceso_solicitante }}
+      </span>
+      <span v-else class="panel__macro-label">No especificado</span>
+    </div>
+
+    <div class="panel__macro">
+      <span class="panel__macro-label">Macroprocesos impactados:</span>
       <span
         v-for="mp in propuesta.macroprocesos"
         :key="mp.id"
@@ -54,47 +63,9 @@
       </div>
     </div>
 
-    <div
-      v-if="esDirector && !estaRechazada && !estaAprobada"
-      class="panel__acciones"
-    >
-      <h3 class="panel__section-title">Revisión (solo Director de Innovación)</h3>
 
-      <div class="panel__estado-grid">
-        <button
-          class="btn btn--ghost"
-          @click="cambiar('En revisión')"
-          :disabled="cambiandoEstado"
-        >
-          {{ cambiandoEstado ? 'Procesando...' : 'Marcar "En revisión"' }}
-        </button>
-        <button
-          class="btn btn--success"
-          @click="cambiar('Aprobada')"
-          :disabled="cambiandoEstado"
-        >
-          {{ cambiandoEstado ? 'Procesando...' : 'Aprobar' }}
-        </button>
-        <div class="panel__rechazo">
-          <textarea
-            v-model="observacionesRechazo"
-            class="panel__textarea"
-            rows="2"
-            placeholder="Motivo de rechazo (obligatorio)..."
-            :disabled="cambiandoEstado"
-          />
-          <button
-            class="btn btn--danger"
-            @click="cambiar('Rechazada')"
-            :disabled="cambiandoEstado"
-          >
-            {{ cambiandoEstado ? 'Procesando...' : 'Rechazar' }}
-          </button>
-        </div>
-      </div>
-    </div>
 
-    <div v-if="estaRechazada" class="panel__mensaje-bloqueado">
+    <!-- <div v-if="estaRechazada" class="panel__mensaje-bloqueado">
       <strong>⚠️ Propuesta rechazada</strong>
       <p>Esta propuesta está en estado rechazado y no puede cambiar de estado.</p>
     </div>
@@ -106,13 +77,12 @@
 
     <div v-if="propuesta.motivo_rechazo" class="panel__rechazo-info">
       <strong>Motivo de rechazo:</strong> {{ propuesta.motivo_rechazo }}
-    </div>
+    </div> -->
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import api from '../../services/api'
+import { computed } from 'vue'
 
 const props = defineProps({
   propuesta: {
@@ -120,85 +90,6 @@ const props = defineProps({
     required: true
   }
 })
-
-const emit = defineEmits(['propuesta-actualizada'])
-
-// Leer usuario del localStorage
-const user = computed(() => {
-  const userStr = localStorage.getItem('user')
-  return userStr ? JSON.parse(userStr) : null
-})
-
-const esDirector = computed(() => {
-  return user.value?.perfil?.codigo_perfil === 'DIRECTOR_INNOVACION'
-})
-
-// Verificar si la propuesta está rechazada
-const estaRechazada = computed(() => {
-  return props.propuesta?.codigo_estado === 'RECHAZADA' || 
-         props.propuesta?.nombre_estado === 'Rechazada'
-})
-
-// Verificar si la propuesta está aprobada
-const estaAprobada = computed(() => {
-  return props.propuesta?.codigo_estado === 'APROBADA' || 
-         props.propuesta?.nombre_estado === 'Aprobada'
-})
-
-const observacionesRechazo = ref('')
-const cambiandoEstado = ref(false)
-
-// Mapa de nombres a códigos de estado
-const estadoCodigos = {
-  'En revisión': 'EN_REVISION',
-  'Aprobada': 'APROBADA',
-  'Rechazada': 'RECHAZADA'
-}
-
-const cambiar = async (nuevoEstado) => {
-  if (!props.propuesta) return
-
-  // Validar motivo de rechazo
-  if (nuevoEstado === 'Rechazada') {
-    if (!observacionesRechazo.value.trim()) {
-      alert('Debes especificar el motivo de rechazo.')
-      return
-    }
-  }
-
-  // Confirmación
-  const confirmar = confirm(`¿Estás seguro de cambiar el estado a "${nuevoEstado}"?`)
-  if (!confirmar) return
-
-  cambiandoEstado.value = true
-  
-  try {
-    const codigoEstado = estadoCodigos[nuevoEstado]
-    
-    const payload = {
-      id_propuesta: props.propuesta.id,
-      codigo_estado: codigoEstado,
-      motivo_rechazo: nuevoEstado === 'Rechazada' ? observacionesRechazo.value : null
-    }
-
-    const response = await api.post('propuestas/cambiar-estado', payload)
-
-    if (response.status === 200 && response.data.code === 200) {
-      alert(`Estado cambiado a "${nuevoEstado}" exitosamente`)
-      observacionesRechazo.value = ''
-      
-      // Emitir evento para recargar la propuesta reactivamente
-      emit('propuesta-actualizada')
-    } else {
-      alert(response.data.message || 'Error al cambiar el estado')
-    }
-  } catch (error) {
-    console.error('Error al cambiar estado:', error)
-    alert('Error al cambiar el estado. Por favor, intenta nuevamente.')
-  } finally {
-    cambiandoEstado.value = false
-  }
-}
 </script>
 
 <style scoped>
@@ -271,6 +162,13 @@ const cambiar = async (nuevoEstado) => {
   border: 1px solid #a7adb1;
 }
 
+.tag--solicitante {
+  background-color: #eff6ff;
+  border-color: #3b82f6;
+  color: #1d4ed8;
+  font-weight: 500;
+}
+
 .panel__section {
   border-top: 1px solid #e5e7eb;
   padding-top: 12px;
@@ -329,9 +227,45 @@ const cambiar = async (nuevoEstado) => {
 }
 
 .panel__estado-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+}
+
+.panel__aprobacion {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.panel__select {
+  flex: 1;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #374151;
+  background-color: white;
+  cursor: pointer;
+}
+
+.panel__clasificada-badge {
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: #065f46;
+  background-color: #d1fae5;
+  border: 1px solid #6ee7b7;
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.panel__clasificacion-comentario {
+  display: flex;
+}
+
+.panel__clasificacion-comentario .panel__textarea {
+  flex: 1;
 }
 
 .panel__rechazo {

@@ -4,7 +4,7 @@
     <main class="layout__main">
       <header class="layout__header">
         <div class="layout__titles">
-          <h2>Proyectos</h2>
+          <h2>Proyectos de Innovación</h2>
           <p>
             Convierte propuestas aprobadas en proyectos con tareas y criterios de aceptación.
           </p>
@@ -13,245 +13,58 @@
 
       <section class="proyectos">
         <div class="proyectos__layout">
-          <!-- COLUMNA IZQUIERDA: propuestas aprobadas + lista de proyectos -->
+          <!-- COLUMNA COMPLETA: iniciativas clasificadas como Proyecto Estratégico -->
           <div class="proyectos__left">
             <div class="box">
-              <h3 class="box__title">Propuestas aprobadas sin proyecto</h3>
-              <p class="box__subtitle">
-                Crea un proyecto a partir de una propuesta aprobada.
-              </p>
+              <h3 class="box__title">Iniciativas</h3>
+              <p class="box__subtitle">Iniciativas clasificadas como Proyecto de Innovación.</p>
 
-              <div class="list">
+              <input
+                v-model="filtroTexto"
+                class="filter-search"
+                placeholder="Buscar por nombre..."
+              />
+
+              <div class="propuestas-list">
                 <div
-                  v-for="p in propuestasAprobadasSinProyecto"
+                  v-for="p in propuestasList"
                   :key="p.id"
-                  class="list-item"
+                  class="prop-card"
+                  :class="{ 'prop-card--active': selectedPropuestaId === p.id }"
+                  @click="selectPropuestaCard(p.id)"
                 >
-                  <div class="list-item__body">
-                    <div class="list-item__title">
-                      PRO-{{ p.codigo }} · {{ p.titulo }}
-                    </div>
-                    <div class="list-item__text">
-                      {{ p.resumen }}
-                    </div>
-                    <div v-if="p.fecha_aprobacion" class="list-item__fecha">
-                      Aprobada: {{ formatearFecha(p.fecha_aprobacion) }}
-                    </div>
+                  <div class="prop-card__header">
+                    <span class="prop-card__code">INI-{{ p.codigo }}</span>
                   </div>
-                  <button
-                    class="btn btn--small btn--primary"
-                    :disabled="creatingProyecto"
-                    @click="crearProyectoDesdePropuesta(p.id)"
-                  >
-                    {{ creatingProyecto ? 'Creando...' : 'Crear proyecto' }}
-                  </button>
+                  <div class="prop-card__title">{{ p.titulo }}</div>
+                  <p class="prop-card__resumen">{{ p.resumen }}</p>
+                  <div class="prop-card__footer">
+                    <span>{{ p.nombre_creador }}</span>
+                    <span>{{ formatearFecha(p.created_at) }}</span>
+                  </div>
                 </div>
-
-                <p
-                  v-if="!propuestasAprobadasSinProyecto.length && !loadingPropuestas"
-                  class="box__empty"
-                >
-                  No hay propuestas aprobadas pendientes de proyecto.
+                <p v-if="!propuestasList.length && !loadingPropuestasList" class="box__empty">
+                  No hay iniciativas con los filtros actuales.
                 </p>
               </div>
-            </div>
 
-            <div class="box box--secondary">
-              <h3 class="box__title">Proyectos</h3>
-              <p class="box__subtitle">
-                Selecciona un proyecto para ver sus tareas y criterios.
-              </p>
-
-              <div class="list">
-                <div
-                  v-for="proy in proyectos"
-                  :key="proy.id"
-                  class="list-item list-item--clickable"
-                  :class="{
-                    'list-item--active': selectedProyectoId === proy.id
-                  }"
-                  @click="selectProyecto(proy.id)"
+              <div v-if="totalPaginasList > 1" class="paginacion">
+                <button
+                  class="paginacion__btn"
+                  :disabled="paginaActualList === 1"
+                  @click="paginaAnteriorList"
                 >
-                  <div class="list-item__body">
-                    <div class="list-item__title">
-                      {{ proy.titulo }}
-                    </div>
-                    <div class="list-item__meta">
-                      <span>{{ proy.nombre_estado || 'Sin estado' }}</span>
-                      <span>Progreso: {{ proy.progreso || 0 }}%</span>
-                    </div>
-                    <div class="list-item__meta">
-                      <span>Fecha creación proyecto: {{ formatearFecha(proy.fecha_creacion) }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <p v-if="!proyectos.length && !loadingProyectos" class="box__empty">
-                  Aún no hay proyectos creados.
-                </p>
+                  ‹ Anterior
+                </button>
+                <span class="paginacion__info">Página {{ paginaActualList }} de {{ totalPaginasList }}</span>
+                <button
+                  class="paginacion__btn"
+                  :disabled="paginaActualList === totalPaginasList"
+                  @click="paginaSiguienteList"
+                >
+                  Siguiente ›
+                </button>
               </div>
-            </div>
-          </div>
-
-          <!-- COLUMNA DERECHA: detalle del proyecto -->
-          <div class="proyectos__right">
-            <div v-if="selectedProyecto" class="detail-panel">
-              <!-- Header con título y progreso -->
-              <header class="detail-panel__header">
-                <div class="detail-panel__header-left">
-                  <h2 class="detail-panel__title">{{ selectedProyecto.titulo }}</h2>
-                  <div class="detail-panel__estado">
-                    <label>Estado:</label>
-                    <select v-model="estadoProyectoSeleccionado" class="detail-panel__select">
-                      <option 
-                        v-for="estado in estadosProyectos" 
-                        :key="estado.id" 
-                        :value="estado.id"
-                      >
-                        {{ estado.nombre }}
-                      </option>
-                    </select>
-                  </div>
-                </div>
-                <div class="detail-panel__header-right">
-                  <div class="progress-card">
-                    <span class="progress-card__label">Progreso</span>
-                    <span class="progress-card__value">{{ selectedProyecto.progreso || 0 }}%</span>
-                    <div class="progress-bar-large">
-                      <div 
-                        class="progress-bar-large__fill" 
-                        :style="{ width: (selectedProyecto.progreso || 0) + '%' }"
-                      ></div>
-                    </div>
-                  </div>
-                </div>
-              </header>
-
-              <!-- Cards separadas para Criterios y Tareas -->
-              <div class="detail-panel__cards">
-                <!-- Card: Criterios de aceptación -->
-                <div class="card">
-                  <h3 class="card__title">Criterios de aceptación</h3>
-                  <div class="card__content">
-                    <ul class="criteria-list">
-                      <li 
-                        v-for="criterio in criterios" 
-                        :key="criterio.id"
-                        class="criteria-item"
-                        :class="{ 'criteria-item--completed': criterio.completado }"
-                      >
-                        <label class="criteria-checkbox">
-                          <input 
-                            type="checkbox" 
-                            :checked="criterio.completado"
-                            @change="toggleCriterio(criterio.id)"
-                          />
-                          <span class="criteria-text">{{ criterio.descripcion }}</span>
-                          <span class="criteria-fecha">{{ formatearFecha(criterio.created_at) }}</span>
-                        </label>
-                      </li>
-                      <li v-if="!criterios.length && !loadingCriterios" class="empty-message">
-                        No hay criterios agregados
-                      </li>
-                    </ul>
-                    <div class="input-group">
-                      <input 
-                        v-model="nuevoCriterio"
-                        type="text" 
-                        placeholder="Nuevo criterio de aceptación..."
-                        class="input-text"
-                        @keyup.enter="agregarCriterio"
-                      />
-                      <button 
-                        class="btn btn--outline btn--small"
-                        @click="agregarCriterio"
-                        :disabled="!nuevoCriterio.trim()"
-                      >
-                        Agregar
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Card: Tareas del proyecto -->
-                <div class="card">
-                  <h3 class="card__title">Tareas del proyecto</h3>
-                  <div class="card__content">
-                    <div v-if="tareas.length > 0" class="tasks-list">
-                      <div 
-                        v-for="tarea in tareas" 
-                        :key="tarea.id"
-                        class="task-item"
-                      >
-                        <div class="task-item__content">
-                          <div class="task-item__title">{{ tarea.titulo }}</div>
-                          <div class="task-item__responsible">Responsable: {{ tarea.responsable }}</div>
-                          <div class="task-item__responsible">Fecha Creación: {{ formatearFecha(tarea.created_at) }}</div>
-                          <div v-if="tarea.fecha_vencimiento" class="task-item__responsible">Fecha Vencimiento: {{ formatearFecha(tarea.fecha_vencimiento) }}</div>
-                        </div>
-                        <select 
-                          :value="tarea.id_estado_tarea"
-                          @change="cambiarEstadoTarea(tarea.id, $event.target.value, $event)"
-                          class="task-item__select"
-                          :disabled="tarea.id_estado_tarea === 3"
-                        >
-                          <option 
-                            v-for="estado in estadosTareas" 
-                            :key="estado.id" 
-                            :value="estado.id"
-                          >
-                            {{ estado.nombre }}
-                          </option>
-                        </select>
-                      </div>
-                    </div>
-                    <p v-else-if="!loadingTareas" class="empty-message">
-                      Aún no hay tareas en este proyecto.
-                    </p>
-                    
-                    <div class="task-form">
-                      <div class="task-form__row">
-                        <div class="task-form__field">
-                          <label>Título de la tarea</label>
-                          <input 
-                            v-model="nuevaTarea.titulo"
-                            type="text" 
-                            placeholder="Ej. Diseñar flujo de aprobación"
-                            class="input-text"
-                          />
-                        </div>
-                        <div class="task-form__field">
-                          <label>Responsable</label>
-                          <input 
-                            v-model="nuevaTarea.responsable"
-                            type="text" 
-                            placeholder="Ej. Coordinador TIC"
-                            class="input-text"
-                          />
-                        </div>
-                        <div class="task-form__field">
-                          <label>Fecha vencimiento</label>
-                          <input 
-                            v-model="nuevaTarea.fecha_vencimiento"
-                            type="date" 
-                            class="input-text"
-                          />
-                        </div>
-                      </div>
-                      <button 
-                        class="btn btn--primary btn--small"
-                        @click="agregarTarea"
-                        :disabled="!nuevaTarea.titulo.trim() || !nuevaTarea.responsable.trim()"
-                      >
-                        Agregar tarea
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div v-else class="empty-panel">
-              <p>Selecciona un proyecto o crea uno nuevo desde una propuesta aprobada.</p>
             </div>
           </div>
         </div>
@@ -262,8 +75,66 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import Sidebar from '../components/layout/Sidebar.vue'
 import api from '../services/api'
+
+const router = useRouter()
+
+// --- LISTADO DE INICIATIVAS (id_tipo_clasificacion = 2) ---
+const propuestasList = ref([])
+const loadingPropuestasList = ref(false)
+const filtroTexto = ref('')
+const paginaActualList = ref(1)
+const totalPaginasList = ref(1)
+const LIMITE_POR_PAGINA = 12
+const selectedPropuestaId = ref(null)
+
+const fetchPropuestasList = async () => {
+  loadingPropuestasList.value = true
+  try {
+    const filtros = {
+      pagina: paginaActualList.value,
+      limite: LIMITE_POR_PAGINA,
+      id_tipo_clasificacion: 2
+    }
+    if (filtroTexto.value) filtros.texto = filtroTexto.value
+    const response = await api.post('propuestas/listar', filtros)
+    if (response.status === 200 && response.data.code === 200) {
+      const data = response.data.data
+      propuestasList.value = data.propuestas
+      totalPaginasList.value = data.paginacion.total_paginas
+      paginaActualList.value = data.paginacion.pagina
+    }
+  } catch (error) {
+    console.error('Error al cargar iniciativas:', error)
+  } finally {
+    loadingPropuestasList.value = false
+  }
+}
+
+const irAPaginaList = (pagina) => {
+  if (pagina >= 1 && pagina <= totalPaginasList.value) {
+    paginaActualList.value = pagina
+    fetchPropuestasList()
+  }
+}
+const paginaAnteriorList = () => irAPaginaList(paginaActualList.value - 1)
+const paginaSiguienteList = () => irAPaginaList(paginaActualList.value + 1)
+
+const selectPropuestaCard = (id) => {
+  router.push(`/proyectos/${id}`)
+}
+
+let filtroTextoTimeout = null
+watch(filtroTexto, () => {
+  if (filtroTextoTimeout) clearTimeout(filtroTextoTimeout)
+  filtroTextoTimeout = setTimeout(() => {
+    paginaActualList.value = 1
+    fetchPropuestasList()
+  }, 400)
+})
+// --- FIN LISTADO ---
 
 // Estado para propuestas aprobadas
 const propuestasAprobadas = ref([])
@@ -290,7 +161,7 @@ const loadingCriterios = ref(false)
 
 // Tareas del proyecto
 const tareas = ref([])
-const nuevaTarea = ref({ titulo: '', responsable: '', fecha_vencimiento: '' })
+const nuevaTarea = ref({ titulo: '', responsable: '' })
 const loadingTareas = ref(false)
 
 // Computed para propuestas aprobadas sin proyecto
@@ -453,12 +324,11 @@ const agregarTarea = async () => {
     const response = await api.post('tareas/crear', {
       id_proyecto: selectedProyectoId.value,
       titulo: nuevaTarea.value.titulo,
-      responsable: nuevaTarea.value.responsable,
-      fecha_vencimiento: nuevaTarea.value.fecha_vencimiento || null
+      responsable: nuevaTarea.value.responsable
     })
     
     if (response.status === 200 && response.data.code === 200) {
-      nuevaTarea.value = { titulo: '', responsable: '', fecha_vencimiento: '' }
+      nuevaTarea.value = { titulo: '', responsable: '' }
       // Primero recargamos proyectos para obtener progreso actualizado
       await fetchProyectos()
       // Luego recargamos las tareas
@@ -500,15 +370,6 @@ const cambiarEstadoTarea = async (tareaId, nuevoEstadoId, event) => {
     })
     
     if (response.status === 200 && response.data.code === 200) {
-      
-      // Obtener el progreso actualizado de la respuesta
-      const progresoActualizado = response.data.data.progreso_proyecto
-      
-      // Actualizar directamente el progreso del proyecto en la lista
-      const proyectoIndex = proyectos.value.findIndex(p => p.id === selectedProyectoId.value)
-      if (proyectoIndex !== -1) {
-        proyectos.value[proyectoIndex].progreso = progresoActualizado
-      }
       
       // Recargar las tareas para ver el estado actualizado
       await fetchTareas(selectedProyectoId.value)
@@ -600,6 +461,7 @@ onMounted(() => {
   fetchEstadosTareas()
   fetchPropuestasAprobadas()
   fetchProyectos()
+  fetchPropuestasList()
 })
 
 // Watch para actualizar el estado del proyecto automáticamente
@@ -638,9 +500,7 @@ watch(estadoProyectoSeleccionado, (nuevoEstado, estadoAnterior) => {
 }
 
 .proyectos__layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.7fr);
-  gap: 18px;
+  display: block;
 }
 
 .proyectos__left {
@@ -675,6 +535,128 @@ watch(estadoProyectoSeleccionado, (nuevoEstado, estadoAnterior) => {
 .box__empty {
   font-size: 12px;
   color: #9ca3af;
+}
+
+.filter-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  font-size: 12px;
+  color: #374151;
+  margin-bottom: 10px;
+  margin-top: 4px;
+  outline: none;
+}
+
+.filter-search:focus {
+  border-color: #7ac789;
+}
+
+.propuestas-list {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  max-height: calc(100vh - 280px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.prop-card {
+  background-color: #ffffff;
+  border-radius: 10px;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease, border-color 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  height: 150px;
+  overflow: hidden;
+}
+
+.prop-card:hover {
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+}
+
+.prop-card--active {
+  border-color: #7ac789;
+  box-shadow: 0 4px 14px rgba(122, 199, 137, 0.3);
+}
+
+.prop-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 3px;
+}
+
+.prop-card__code {
+  font-size: 10px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.prop-card__title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+  margin-bottom: 2px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.prop-card__resumen {
+  font-size: 11px;
+  color: #4b5563;
+  margin: 0 0 4px 0;
+  flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.prop-card__footer {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #9ca3af;
+  padding-top: 4px;
+  border-top: 1px solid #f3f4f6;
+  margin-top: auto;
+  flex-shrink: 0;
+}
+
+.paginacion {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.paginacion__btn {
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  color: #374151;
+}
+
+.paginacion__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.paginacion__info {
+  font-size: 11px;
+  color: #6b7280;
 }
 
 .list {

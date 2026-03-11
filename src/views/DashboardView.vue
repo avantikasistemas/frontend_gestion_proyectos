@@ -4,7 +4,7 @@
     <main class="layout__main">
       <header class="layout__header">
         <div class="layout__titles">
-          <h2>Avantika Proyectos</h2>
+          <h2>Avántika Proyectos</h2>
           <p>Un PMO ligero para toda la compañía</p>
         </div>
 
@@ -22,29 +22,32 @@
             <h3>
               {{ esColaborador
                 ? 'Propón mejoras para tu macroproceso'
-                : 'Revisa y prioriza las propuestas de toda la compañía' }}
+                : 'Revisa y prioriza las iniciativas de toda la compañía' }}
             </h3>
             <p>
               Centraliza ideas, haz seguimiento al estado y comparte el impacto
-              esperado de cada propuesta.
+              esperado de cada iniciativa.
             </p>
             <RouterLink to="/propuestas" class="btn btn--primary">
-              Ir a Propuestas
+              Ir a Iniciativas
             </RouterLink>
           </div>
           <div class="dashboard__hero-panel">
             <KpiCard
-              label="Propuestas totales"
+              label="Iniciativas totales"
               :value="totalPropuestas"
             />
-            <KpiCard
-              label="En revisión"
-              :value="enRevision"
-            />
-            <KpiCard
-              label="Aprobadas"
-              :value="aprobadas"
-            />
+            <div class="dashboard__clasif" v-if="porClasificacion.length">
+              <div
+                v-for="c in porClasificacion"
+                :key="c.id"
+                class="clasif-kpi"
+                :style="clasifStyle(c.id)"
+              >
+                <span class="clasif-kpi__value">{{ c.cantidad }}</span>
+                <span class="clasif-kpi__label">{{ c.nombre }}</span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -81,7 +84,7 @@ import KpiCard from '../components/common/KpiCard.vue'
 import api from '../services/api'
 
 // Estadísticas de propuestas
-const estadisticas = ref([])
+const estadisticas = ref({ total: 0, por_clasificacion: [] })
 const loadingEstadisticas = ref(false)
 
 // Leer usuario directamente de localStorage
@@ -102,20 +105,22 @@ const nombrePerfil = computed(() => {
   return user.value?.perfil?.nombre_perfil || 'Sin Perfil'
 })
 
-// Contadores por estado
-const totalPropuestas = computed(() => {
-  return estadisticas.value.reduce((sum, est) => sum + est.cantidad, 0)
-})
+// Total e iniciativas por clasificación
+const totalPropuestas = computed(() => estadisticas.value.total)
+const porClasificacion = computed(() => estadisticas.value.por_clasificacion || [])
 
-const aprobadas = computed(() => {
-  const estado = estadisticas.value.find(e => e.estado_codigo === 'APROBADA')
-  return estado ? estado.cantidad : 0
-})
+const CLASIF_COLORS = {
+  1: { bg: '#eff6ff', text: '#2563eb', border: '#bfdbfe' },
+  2: { bg: '#f0fdf4', text: '#16a34a', border: '#bbf7d0' },
+  3: { bg: '#fffbeb', text: '#b45309', border: '#fde68a' },
+  4: { bg: '#fff7ed', text: '#c2410c', border: '#fed7aa' },
+  5: { bg: '#fef2f2', text: '#b91c1c', border: '#fecaca' },
+}
 
-const enRevision = computed(() => {
-  const estado = estadisticas.value.find(e => e.estado_codigo === 'EN_REVISION')
-  return estado ? estado.cantidad : 0
-})
+const clasifStyle = (id) => {
+  const c = CLASIF_COLORS[id] || { bg: '#f9fafb', text: '#374151', border: '#e5e7eb' }
+  return { backgroundColor: c.bg, color: c.text, borderColor: c.border }
+}
 
 const fetchEstadisticas = async () => {
   loadingEstadisticas.value = true
@@ -125,6 +130,8 @@ const fetchEstadisticas = async () => {
 
     if (response.status === 200 && response.data.code === 200) {
       estadisticas.value = response.data.data
+    } else {
+      estadisticas.value = { total: 0 }
     }
   } catch (error) {
     console.error('Error al cargar estadísticas:', error)
@@ -230,8 +237,8 @@ onMounted(() => {
 }
 
 .dashboard__hero-panel {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 
@@ -277,5 +284,33 @@ onMounted(() => {
 .btn--primary {
   background-color: #7ac789;
   color: white;
+}
+
+.dashboard__clasif {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.clasif-kpi {
+  border-radius: 14px;
+  padding: 14px 16px;
+  border: 1px solid;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.clasif-kpi__value {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.clasif-kpi__label {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.85;
+  line-height: 1.3;
 }
 </style>
