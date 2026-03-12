@@ -1301,6 +1301,7 @@ watch(estadoProyectoSeleccionado, (nuevoEstado, estadoAnterior) => {
   display: flex;
   flex-direction: column;
   height: 150px;
+  width: 150px;
   overflow: hidden;
 }
 

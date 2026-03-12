@@ -16,10 +16,10 @@
       </div>
     </div>
 
-    <p class="panel__resumen">
+    <div class="panel__resumen">
       <h3 class="panel__section-title">Breve descripción de la iniciativa:</h3>
-      {{ propuesta.resumen || 'Sin descripción' }}
-    </p>
+      <p>{{ propuesta.resumen || 'Sin descripción' }}</p>
+    </div>
 
     <div class="panel__macro">
       <span class="panel__macro-label">Macroproceso solicitante:</span>
