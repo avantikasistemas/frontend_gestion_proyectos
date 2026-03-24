@@ -53,9 +53,21 @@
             <span class="horas-kpi__label">Horas estimadas</span>
             <span class="horas-kpi__valor">{{ totalHorasEstimadas.toFixed(1) }} h</span>
           </div>
+          <div class="horas-kpi horas-kpi--innovacion">
+            <span class="horas-kpi__label">% Innovación</span>
+            <span class="horas-kpi__valor">{{ porcentajeInnovacion }}%</span>
+            <span class="horas-kpi__sub">{{ completadasGlobal }}/{{ tareasGlobal.length }} tareas</span>
+          </div>
           <div class="horas-kpi horas-kpi--reales">
             <span class="horas-kpi__label">Horas reales</span>
             <span class="horas-kpi__valor">{{ totalHorasReales.toFixed(1) }} h</span>
+          </div>
+          <div class="horas-kpi horas-kpi--sprint">
+            <span class="horas-kpi__label">% Sprint</span>
+            <span v-if="sprintSeleccionado !== null" class="horas-kpi__valor">{{ porcentajeSprint }}%</span>
+            <span v-else class="horas-kpi__valor horas-kpi__valor--muted">&mdash;</span>
+            <span v-if="sprintSeleccionado !== null" class="horas-kpi__sub">{{ completadasSprint }}/{{ tareas.length }} tareas</span>
+            <span v-else class="horas-kpi__sub">Selecciona un sprint</span>
           </div>
         </div>
 
@@ -88,7 +100,16 @@
 
           <!-- Columna derecha: Tablero Kanban -->
           <div class="split-panel split-panel--right">
-            <h3 class="split-panel__title">Tablero de tareas</h3>
+            <div class="split-panel__title-row kanban-header">
+              <h3 class="split-panel__title">Tablero de tareas</h3>
+              <div class="sprint-selector">
+                <label class="sprint-selector__label">Sprint:</label>
+                <select class="sprint-selector__select" v-model="sprintSeleccionado" @change="onCambiarSprint">
+                  <option :value="null">Todos</option>
+                  <option v-for="s in sprints" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+                </select>
+              </div>
+            </div>
             <div class="kanban">
               <div v-for="col in columnas" :key="col.id" class="kanban-col" :style="kanbanColStyle(col.id)">
                 <div class="kanban-col__header">
@@ -213,10 +234,18 @@
               />
             </div>
           </div>
+          <div v-if="sprints.length" class="form-field">
+            <label class="form-label">Sprint <span class="form-label--required">*</span></label>
+            <select v-model="nuevaTarea.id_sprint" class="form-input" :class="{ 'form-input--error': !nuevaTarea.id_sprint }">
+              <option :value="null" disabled>Selecciona un sprint</option>
+              <option v-for="s in sprints" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+            </select>
+            <span v-if="!nuevaTarea.id_sprint" class="form-hint">El sprint es obligatorio</span>
+          </div>
         </div>
         <button
           class="btn btn--primary btn--full"
-          :disabled="!nuevaTarea.titulo.trim() || !nuevaTarea.responsable.trim() || guardandoTarea"
+          :disabled="!nuevaTarea.titulo.trim() || !nuevaTarea.responsable.trim() || !nuevaTarea.id_sprint || guardandoTarea"
           @click="agregarTarea"
         >
           {{ guardandoTarea ? 'Creando...' : 'Crear' }}
@@ -267,11 +296,19 @@
               <option v-for="c in columnas" :key="c.id" :value="c.id">{{ c.nombre }}</option>
             </select>
           </div>
+          <div v-if="sprints.length" class="form-field">
+            <label class="form-label">Sprint <span class="form-label--required">*</span></label>
+            <select v-model="tareaEditando.id_sprint" class="form-input" :class="{ 'form-input--error': !tareaEditando.id_sprint }">
+              <option :value="null" disabled>Selecciona un sprint</option>
+              <option v-for="s in sprints" :key="s.id" :value="s.id">{{ s.nombre }}</option>
+            </select>
+            <span v-if="!tareaEditando.id_sprint" class="form-hint">El sprint es obligatorio</span>
+          </div>
           <p v-if="errorEdicion" class="form-error">{{ errorEdicion }}</p>
         </div>
         <button
           class="btn btn--primary btn--full"
-          :disabled="!tareaEditando.titulo?.trim() || !tareaEditando.responsable?.trim() || guardandoEdicion"
+          :disabled="!tareaEditando.titulo?.trim() || !tareaEditando.responsable?.trim() || !tareaEditando.id_sprint || guardandoEdicion"
           @click="guardarEdicion"
         >
           {{ guardandoEdicion ? 'Guardando...' : 'Guardar cambios' }}
@@ -294,6 +331,13 @@ const propuestaId = Number(route.params.id)
 // ——— Columnas kanban (desde BD) ———
 const columnas = ref([])
 
+// ——— Sprints ———
+const sprints = ref([])
+const sprintSeleccionado = ref(null)
+
+// ——— Tareas globales (sin filtro sprint, para % Innovación) ———
+const tareasGlobal = ref([])
+
 const loading = ref(true)
 const propuesta = ref(null)
 const proyecto = ref(null)
@@ -304,7 +348,7 @@ const creando = ref(false)
 
 const modalAbierto = ref(false)
 const columnaSeleccionada = ref(null)
-const nuevaTarea = ref({ titulo: '', descripcion: '', responsable: '', horas_estimadas: '', horas_reales: '' })
+const nuevaTarea = ref({ titulo: '', descripcion: '', responsable: '', horas_estimadas: '', horas_reales: '', id_sprint: null })
 const guardandoTarea = ref(false)
 
 const modalEditAbierto = ref(false)
@@ -335,6 +379,33 @@ const totalHorasReales = computed(() =>
   tareas.value.reduce((sum, t) => sum + (t.horas_reales || 0), 0)
 )
 
+// ——— KPI porcentajes ———
+const columnaFinal = computed(() =>
+  columnas.value.length
+    ? columnas.value.reduce((max, c) => c.orden > max.orden ? c : max, columnas.value[0])
+    : null
+)
+
+const completadasGlobal = computed(() => {
+  if (!columnaFinal.value) return 0
+  return tareasGlobal.value.filter(t => t.id_kanban === columnaFinal.value.id).length
+})
+
+const porcentajeInnovacion = computed(() => {
+  if (!tareasGlobal.value.length) return 0
+  return Math.round((completadasGlobal.value / tareasGlobal.value.length) * 100)
+})
+
+const completadasSprint = computed(() => {
+  if (!columnaFinal.value) return 0
+  return tareas.value.filter(t => t.id_kanban === columnaFinal.value.id).length
+})
+
+const porcentajeSprint = computed(() => {
+  if (!tareas.value.length) return 0
+  return Math.round((completadasSprint.value / tareas.value.length) * 100)
+})
+
 const KANBAN_COLORS = {
   1: { background: '#fffdf0', borderColor: '#fde99a' },
   2: { background: '#eff6ff', borderColor: '#bfdbfe' },
@@ -363,10 +434,35 @@ const fetchProyecto = async (idProyecto) => {
 
 const fetchTareas = async () => {
   if (!proyecto.value) return
-  const res = await api.post('tareas/listar', { id_proyecto: proyecto.value.id })
+  const body = { id_proyecto: proyecto.value.id }
+  if (sprintSeleccionado.value !== null) body.id_sprint = sprintSeleccionado.value
+  const res = await api.post('tareas/listar', body)
   if (res.status === 200 && res.data.code === 200) {
     tareas.value = res.data.data
   }
+}
+
+const fetchTareasGlobal = async () => {
+  if (!proyecto.value) return
+  const res = await api.post('tareas/listar', { id_proyecto: proyecto.value.id })
+  if (res.status === 200 && res.data.code === 200) {
+    tareasGlobal.value = res.data.data
+  }
+}
+
+// Refresca vista kanban (filtrada) + contador global para KPIs
+const refreshTareas = () => Promise.all([fetchTareas(), fetchTareasGlobal()])
+
+const fetchSprints = async () => {
+  const res = await api.post('sprints/listar', {})
+  if (res.status === 200 && res.data.code === 200) {
+    sprints.value = res.data.data
+  }
+}
+
+const onCambiarSprint = async () => {
+  // Solo recarga el kanban filtrado; el global no cambia
+  await fetchTareas()
 }
 
 const fetchColumnas = async () => {
@@ -401,7 +497,7 @@ const crearProyecto = async () => {
       await fetchPropuesta()
       if (propuesta.value?.id_proyecto) {
         await fetchProyecto(propuesta.value.id_proyecto)
-        await fetchTareas()
+        await refreshTareas()
       }
     }
   } catch (e) {
@@ -415,7 +511,7 @@ const crearProyecto = async () => {
 
 const abrirModal = (col) => {
   columnaSeleccionada.value = col
-  nuevaTarea.value = { titulo: '', descripcion: '', responsable: '', horas_estimadas: '', horas_reales: '' }
+  nuevaTarea.value = { titulo: '', descripcion: '', responsable: '', horas_estimadas: '', horas_reales: '', id_sprint: sprintSeleccionado.value }
   modalAbierto.value = true
 }
 
@@ -425,7 +521,7 @@ const cerrarModal = () => {
 }
 
 const agregarTarea = async () => {
-  if (!nuevaTarea.value.titulo.trim() || !nuevaTarea.value.responsable.trim()) return
+  if (!nuevaTarea.value.titulo.trim() || !nuevaTarea.value.responsable.trim() || !nuevaTarea.value.id_sprint) return
   guardandoTarea.value = true
   try {
     const res = await api.post('tareas/crear', {
@@ -435,11 +531,12 @@ const agregarTarea = async () => {
       responsable: nuevaTarea.value.responsable.trim(),
       horas_estimadas: nuevaTarea.value.horas_estimadas !== '' ? Number(nuevaTarea.value.horas_estimadas) : null,
       horas_reales: nuevaTarea.value.horas_reales !== '' ? Number(nuevaTarea.value.horas_reales) : null,
-      id_kanban: columnaSeleccionada.value.id
+      id_kanban: columnaSeleccionada.value.id,
+      id_sprint: nuevaTarea.value.id_sprint || null
     })
     if (res.status === 200 && res.data.code === 200) {
       cerrarModal()
-      await fetchTareas()
+      await refreshTareas()
     }
   } catch (e) {
     console.error('Error al crear tarea:', e)
@@ -472,7 +569,7 @@ const moverTarea = async (tareaId, id_kanban) => {
       id_tarea: tareaId,
       id_kanban
     })
-    await fetchTareas()
+    await refreshTareas()
   } catch (e) {
     console.error('Error al mover tarea:', e)
     await fetchTareas()
@@ -523,7 +620,7 @@ const cerrarEdicion = () => {
 }
 
 const guardarEdicion = async () => {
-  if (!tareaEditando.value?.titulo?.trim() || !tareaEditando.value?.responsable?.trim()) return
+  if (!tareaEditando.value?.titulo?.trim() || !tareaEditando.value?.responsable?.trim() || !tareaEditando.value?.id_sprint) return
   errorEdicion.value = ''
 
   // Validar horas reales si se mueve a la columna DONE
@@ -545,11 +642,12 @@ const guardarEdicion = async () => {
       responsable: t.responsable.trim(),
       horas_estimadas: t.horas_estimadas !== '' && t.horas_estimadas !== null ? Number(t.horas_estimadas) : null,
       horas_reales: t.horas_reales !== '' && t.horas_reales !== null ? Number(t.horas_reales) : null,
-      id_kanban: t.id_kanban
+      id_kanban: t.id_kanban,
+      id_sprint: t.id_sprint || null
     })
     if (res.status === 200 && res.data.code === 200) {
       cerrarEdicion()
-      await fetchTareas()
+      await refreshTareas()
     }
   } catch (e) {
     console.error('Error al editar tarea:', e)
@@ -562,11 +660,11 @@ const guardarEdicion = async () => {
 
 onMounted(async () => {
   try {
-    await fetchColumnas()
+    await Promise.all([fetchColumnas(), fetchSprints()])
     await fetchPropuesta()
     if (propuesta.value?.id_proyecto) {
       await fetchProyecto(propuesta.value.id_proyecto)
-      await fetchTareas()
+      await refreshTareas()
     }
   } finally {
     loading.value = false
@@ -641,10 +739,11 @@ onMounted(async () => {
 
 /* ——— Mini dashboard de horas ——— */
 .horas-dashboard {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
   gap: 10px;
-  min-width: 160px;
+  min-width: 320px;
 }
 
 .horas-kpi {
@@ -667,6 +766,16 @@ onMounted(async () => {
   border-color: #bbf7d0;
 }
 
+.horas-kpi--innovacion {
+  background: #faf5ff;
+  border-color: #e9d5ff;
+}
+
+.horas-kpi--sprint {
+  background: #fff7ed;
+  border-color: #fed7aa;
+}
+
 .horas-kpi__label {
   font-size: 10px;
   font-weight: 600;
@@ -687,6 +796,31 @@ onMounted(async () => {
   font-weight: 700;
   color: #16a34a;
   line-height: 1.1;
+}
+
+.horas-kpi--innovacion .horas-kpi__valor {
+  font-size: 22px;
+  font-weight: 700;
+  color: #7c3aed;
+  line-height: 1.1;
+}
+
+.horas-kpi--sprint .horas-kpi__valor {
+  font-size: 22px;
+  font-weight: 700;
+  color: #ea580c;
+  line-height: 1.1;
+}
+
+.horas-kpi__valor--muted {
+  color: #d1d5db !important;
+  font-size: 20px !important;
+}
+
+.horas-kpi__sub {
+  font-size: 10px;
+  color: #9ca3af;
+  margin-top: 1px;
 }
 
 /* ——— Info card ——— */
@@ -817,6 +951,41 @@ onMounted(async () => {
 /* ——— Kanban panel (right) ——— */
 .split-panel--right {
   padding: 16px 12px;
+}
+
+.kanban-header {
+  margin-bottom: 12px;
+}
+
+/* ——— Sprint selector ——— */
+.sprint-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sprint-selector__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.sprint-selector__select {
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #374151;
+  background: #f9fafb;
+  cursor: pointer;
+  min-width: 110px;
+  transition: border-color 0.15s ease;
+}
+
+.sprint-selector__select:focus {
+  outline: none;
+  border-color: #7ac789;
 }
 
 .kanban {
@@ -1114,5 +1283,21 @@ onMounted(async () => {
   border-radius: 8px;
   padding: 8px 10px;
   margin-top: 4px;
+}
+
+.form-label--required {
+  color: #dc2626;
+  margin-left: 2px;
+}
+
+.form-input--error {
+  border-color: #fca5a5 !important;
+  background-color: #fff7f7;
+}
+
+.form-hint {
+  font-size: 11px;
+  color: #ef4444;
+  margin-top: 3px;
 }
 </style>
